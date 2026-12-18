@@ -6,7 +6,8 @@ Built with **Kotlin · Jetpack Compose · Room (SQLite WAL + FTS4) · Haze Frost
 
 | Metric | Value |
 | :--- | :--- |
-| **Latest Release** | **v1.0.15 *(Admin OTA)*** / **v1.0.14 *(Public)*** → [Release History](#release-history) |
+| **Latest Release** | [**v1.0.16 *(Public APK Download)* → GitHub Releases**](https://github.com/arpan1104/OneMoreRep/releases/latest) |
+| **User Capacity** | **30** registered cloud accounts max (unlimited offline mode) |
 | **Package ID** | `com.jimmyjim.ironsync` |
 | **Android Support** | Android 8.0 Oreo+ (`minSdk = 26`, `targetSdk = 36`, `compileSdk = 37`) |
 | **Offline Database** | **5,632** pre-seeded exercises · **341** bundled illustrations · Room **v8** |
@@ -127,7 +128,7 @@ jimmyjim/
 │       │       ├── domain/             # PrEngine, MuscleTierEngine, MuscleGrowthEngine,
 │       │       │                       # MuscleLeaderboardEngine, ExerciseSearchMatcher,
 │       │       │                       # BodyMeasurements, WorkoutSplit, ExcelWorkbookExporter,
-│       │       │                       # DatabaseUsageEstimator
+│       │       │                       # DatabaseUsageEstimator, AuthCapacityPolicy
 │       │       ├── notifications/      # AppNotifications, DailyPrReminderReceiver,
 │       │       │                       # ReminderScheduler, UpdateCheckWorker
 │       │       ├── ui/components/      # CommonComponents (switches/toggles/Haze glass), Charts,
@@ -137,7 +138,7 @@ jimmyjim/
 │       │       ├── ui/theme/           # Theme tokens, GlassPreset/LiquidGlassConfig, LauncherIconManager
 │       │       └── ui/viewmodel/       # MainViewModel (StateFlow reactive state & admin auth)
 │       └── test/java/com/jimmyjim/ironsync/
-│           └── *Test.kt                # 10 JUnit 4 domain test suites (36 tests)
+│           └── *Test.kt                # 11 JUnit 4 domain test suites (39 tests)
 ├── gradle/
 │   └── libs.versions.toml              # Centralized dependency catalog
 ├── docs/screenshots/                   # App preview screenshots embedded in README.md
@@ -169,10 +170,11 @@ Verified from [`gradle/libs.versions.toml`](gradle/libs.versions.toml) and [`app
 
 ## Release History
 
-Compiled `.apk` binaries are excluded from this repository (`.gitignore`) and distributed via in-app Supabase OTA updates or built locally with Gradle:
+Download pre-built signed APKs from [**GitHub Releases**](https://github.com/arpan1104/OneMoreRep/releases/latest) *(compiled `.apk` files are excluded from the Git tree via `.gitignore`)*:
 
 | Version | Distribution | Highlights |
 | :--- | :--- | :--- |
+| **v1.0.16 *(Latest Public)*** | GitHub Releases | Capped cloud signups at **30 active users max** (enforced atomically in Postgres + client capacity messaging across Email Sign-Up, Google Sign-In & OAuth deep-link redirects); updated admin user/cap quota metric |
 | **v1.0.15** | Admin-Only OTA | Admin-only **Database Usage** dashboard (`500 MB` Postgres & `1 GB` Storage gauges, per-type/table heap+index+TOAST breakdown, free-tier runway estimator) + RLS targeted OTA gating |
 | **v1.0.14** | Public OTA | Fixed cold-start Supabase session initialization race for admin privileges & startup sync, session-refresh retries, `admin-delete-user` v2 (`verify_jwt: false`) |
 | **v1.0.13** | Public OTA | Scoped frosted glass to bottom navigation bar, added elastic squash-and-stretch toggle/nav physics, removed dispersion/edge-refraction controls, tucked sliders into expandable **Advanced Settings** |
@@ -239,10 +241,11 @@ Run the full JVM domain test suite with:
 .\gradlew.bat testDebugUnitTest --console=plain
 ```
 
-**10 test suites (36 tests)** covering core domain engines:
+**11 test suites (39 tests)** covering core domain engines:
 
 | Test Suite | Tests | Coverage |
 | :--- | :---: | :--- |
+| [`AuthCapacityPolicyTest.kt`](app/src/test/java/com/jimmyjim/ironsync/AuthCapacityPolicyTest.kt) | 3 | 30-user ceiling matching, server error resolution & OAuth callback error parsing |
 | [`BodyMeasurementTest.kt`](app/src/test/java/com/jimmyjim/ironsync/BodyMeasurementTest.kt) | 2 | `cm`/`in` conversion, site delta & weekly growth rate |
 | [`DatabaseUsageEstimatorTest.kt`](app/src/test/java/com/jimmyjim/ironsync/DatabaseUsageEstimatorTest.kt) | 2 | Free-tier quota math, category grouping, burn-rate & scenario runway projection |
 | [`ExcelWorkbookExporterTest.kt`](app/src/test/java/com/jimmyjim/ironsync/ExcelWorkbookExporterTest.kt) | 1 | `.xlsx` OOXML ZIP structure & worksheet serialization |

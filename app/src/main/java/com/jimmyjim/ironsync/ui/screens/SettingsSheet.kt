@@ -114,6 +114,7 @@ import com.jimmyjim.ironsync.BuildConfig
 import com.jimmyjim.ironsync.data.remote.AdminTargetUserDto
 import com.jimmyjim.ironsync.data.remote.AppUpdateState
 import com.jimmyjim.ironsync.data.remote.SyncState
+import com.jimmyjim.ironsync.domain.AuthCapacityPolicy
 import com.jimmyjim.ironsync.domain.DatabaseUsageAnalysis
 import com.jimmyjim.ironsync.domain.DatabaseUsageEstimator
 import com.jimmyjim.ironsync.domain.GrowthPeriodPreset
@@ -1909,7 +1910,15 @@ private fun DataBackupSettingsContent(
         }
 
         if (authMsg != null) {
-            Text(authMsg, color = GymManeColors.Info, fontSize = 13.sp)
+            Text(
+                text = authMsg,
+                color = if (AuthCapacityPolicy.isErrorDisplayMessage(authMsg)) {
+                    GymManeColors.Danger
+                } else {
+                    GymManeColors.Info
+                },
+                fontSize = 13.sp
+            )
         }
 
         SoftCard(containerColor = GymManeColors.BgRaised2) {
@@ -2266,7 +2275,7 @@ private fun AdminUserManagementSettingsContent(
                     Column(modifier = Modifier.weight(1f)) {
                         SectionLabel("Account Erasure")
                         Text(
-                            text = "${users.size} registered accounts",
+                            text = "${users.size} / ${AuthCapacityPolicy.MAX_REGISTERED_USERS} registered accounts",
                             color = GymManeColors.Text,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
@@ -2620,8 +2629,8 @@ private fun AdminDatabaseUsageContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         UsageMetricPill(
-                            label = "Users / Crew",
-                            value = "${usage.registeredUsersCount} / 50K",
+                            label = "Users / Cap",
+                            value = "${usage.registeredUsersCount} / ${DatabaseUsageEstimator.APP_MAX_USERS_LIMIT}",
                             modifier = Modifier.weight(1f)
                         )
                         UsageMetricPill(

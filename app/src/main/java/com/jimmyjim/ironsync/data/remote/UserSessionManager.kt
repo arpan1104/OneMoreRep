@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import com.jimmyjim.ironsync.data.local.IronSyncDatabase
 import com.jimmyjim.ironsync.data.local.entity.ProfileEntity
 import com.jimmyjim.ironsync.data.local.entity.SyncStatus
+import com.jimmyjim.ironsync.domain.AuthCapacityPolicy
 import com.jimmyjim.ironsync.domain.GrowthPeriodPreset
 import com.jimmyjim.ironsync.domain.MeasurementUnit
 import com.jimmyjim.ironsync.domain.OneRmFormula
@@ -30,6 +31,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
+import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -540,19 +542,48 @@ class UserSessionManager(
         )
     }
 
+    suspend fun fetchRegistrationCapacity(): RegistrationCapacityDto? {
+        val client = supabase ?: return null
+        return runCatching {
+            client.postgrest.rpc("get_registration_capacity").decodeAs<RegistrationCapacityDto>()
+        }.getOrNull()
+    }
+
+    suspend fun resolveReadableAuthError(rawMessage: String?): String {
+        if (AuthCapacityPolicy.isCapacityReachedError(rawMessage)) {
+            return AuthCapacityPolicy.USER_LIMIT_REACHED_MESSAGE
+        }
+        val isFull = if (AuthCapacityPolicy.mayTriggerServerUserCap(rawMessage)) {
+            fetchRegistrationCapacity()?.isFull == true
+        } else {
+            false
+        }
+        return AuthCapacityPolicy.resolveUserFacingAuthError(rawMessage, isCapacityFull = isFull)
+    }
+
+    private suspend fun <T> mapAuthCapFailure(result: Result<T>): Result<T> {
+        val err = result.exceptionOrNull() ?: return result
+        return Result.failure(IllegalStateException(resolveReadableAuthError(err.message), err))
+    }
+
     suspend fun signUp(email: String, password: String, displayName: String): Result<Unit> {
         val client = supabase ?: return Result.failure(IllegalStateException("Supabase is not configured in local.properties"))
-        return runCatching {
-            val cleanName = displayName.trim().ifBlank { email.substringBefore("@") }
-            client.auth.signUpWith(Email) {
-                this.email = email.trim()
-                this.password = password
-                data = buildJsonObject { put("display_name", cleanName) }
+        return mapAuthCapFailure(
+            runCatching {
+                if (fetchRegistrationCapacity()?.isFull == true) {
+                    error(AuthCapacityPolicy.USER_LIMIT_REACHED_MESSAGE)
+                }
+                val cleanName = displayName.trim().ifBlank { email.substringBefore("@") }
+                client.auth.signUpWith(Email) {
+                    this.email = email.trim()
+                    this.password = password
+                    data = buildJsonObject { put("display_name", cleanName) }
+                }
+                val user = client.auth.currentUserOrNull()
+                    ?: error("Account created! Check your email to confirm, then sign in.")
+                activateRemoteUser(user.id, cleanName, user.email ?: email.trim())
             }
-            val user = client.auth.currentUserOrNull()
-                ?: error("Account created! Check your email to confirm, then sign in.")
-            activateRemoteUser(user.id, cleanName, user.email ?: email.trim())
-        }
+        )
     }
 
     suspend fun signIn(email: String, password: String): Result<Unit> {
@@ -574,21 +605,23 @@ class UserSessionManager(
         rawNonce: String? = null
     ): Result<Unit> {
         val client = supabase ?: return Result.failure(IllegalStateException("Supabase is not configured in local.properties"))
-        return runCatching {
-            client.auth.signInWith(IDToken) {
-                idToken = googleIdToken
-                provider = Google
-                if (!rawNonce.isNullOrBlank()) nonce = rawNonce
+        return mapAuthCapFailure(
+            runCatching {
+                client.auth.signInWith(IDToken) {
+                    idToken = googleIdToken
+                    provider = Google
+                    if (!rawNonce.isNullOrBlank()) nonce = rawNonce
+                }
+                val user = client.auth.currentUserOrNull() ?: error("Google sign-in completed without user session")
+                val metaName = user.userMetadata?.get("full_name")?.jsonPrimitive?.content
+                    ?: user.userMetadata?.get("name")?.jsonPrimitive?.content
+                val name = displayNameHint?.takeIf { it.isNotBlank() }
+                    ?: metaName?.takeIf { it.isNotBlank() }
+                    ?: user.email?.substringBefore("@")
+                    ?: "Lifter"
+                activateRemoteUser(user.id, name, user.email ?: "")
             }
-            val user = client.auth.currentUserOrNull() ?: error("Google sign-in completed without user session")
-            val metaName = user.userMetadata?.get("full_name")?.jsonPrimitive?.content
-                ?: user.userMetadata?.get("name")?.jsonPrimitive?.content
-            val name = displayNameHint?.takeIf { it.isNotBlank() }
-                ?: metaName?.takeIf { it.isNotBlank() }
-                ?: user.email?.substringBefore("@")
-                ?: "Lifter"
-            activateRemoteUser(user.id, name, user.email ?: "")
-        }
+        )
     }
 
     suspend fun signInWithGoogleOAuth(): Result<Unit> {

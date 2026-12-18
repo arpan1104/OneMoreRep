@@ -1,7 +1,7 @@
 -- IronSync (openGym-styled Manual PR & Body Weight Tracker) Supabase Postgres Schema
 -- Run this script in the Supabase SQL Editor.
 
--- 1. Profiles (<=10 crew members)
+-- 1. Profiles (capped at 30 users max)
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null,
@@ -79,7 +79,7 @@ create table if not exists public.body_weights (
 
 create index if not exists idx_body_weights_user_date on public.body_weights (user_id, measured_at desc);
 
--- Auto-create profile on signup and add Arpan Suryawanshi as default friend
+-- Auto-create profile on signup (capped at 30 active users max) and add Arpan Suryawanshi as default friend
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -87,7 +87,21 @@ security definer set search_path = ''
 as $$
 declare
   v_arpan_id uuid;
+  v_existing_users integer := 0;
 begin
+  perform pg_advisory_xact_lock(hashtext('one_more_rep_user_cap_30'));
+
+  select count(*)::int
+  into v_existing_users
+  from auth.users u
+  where u.deleted_at is null
+    and u.id <> new.id;
+
+  if v_existing_users >= 30 then
+    raise exception 'USER_LIMIT_REACHED: Maximum limit of 30 users reached'
+      using errcode = 'P0001';
+  end if;
+
   insert into public.profiles (id, display_name, email, avatar_color, updated_at)
   values (
     new.id,
@@ -598,3 +612,53 @@ create index if not exists idx_profiles_lower_email on public.profiles (lower(em
 create index if not exists idx_crew_friends_friend_id on public.crew_friends (friend_id);
 create index if not exists idx_custom_exercises_created_by on public.custom_exercises (created_by);
 create index if not exists idx_app_notifications_target_user_id on public.app_notifications (target_user_id);
+
+-- Defense-in-depth 30-user cap on direct profile inserts & public aggregate capacity check
+create or replace function public.enforce_profile_user_limit()
+returns trigger
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  v_existing_profiles integer := 0;
+begin
+  perform pg_advisory_xact_lock(hashtext('one_more_rep_user_cap_30'));
+
+  select count(*)::int
+  into v_existing_profiles
+  from public.profiles p
+  where p.id <> new.id;
+
+  if v_existing_profiles >= 30 then
+    raise exception 'USER_LIMIT_REACHED: Maximum limit of 30 users reached'
+      using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_profile_limit_before_insert on public.profiles;
+create trigger enforce_profile_limit_before_insert
+  before insert on public.profiles
+  for each row execute procedure public.enforce_profile_user_limit();
+
+revoke all on function public.enforce_profile_user_limit() from public, anon, authenticated;
+
+create or replace function public.get_registration_capacity()
+returns jsonb
+language sql
+security definer set search_path = ''
+as $$
+  select jsonb_build_object(
+    'registered_users', count(*)::int,
+    'max_users', 30,
+    'remaining_slots', greatest(30 - count(*)::int, 0),
+    'is_full', count(*) >= 30
+  )
+  from auth.users
+  where deleted_at is null;
+$$;
+
+revoke all on function public.get_registration_capacity() from public;
+grant execute on function public.get_registration_capacity() to anon, authenticated, service_role;

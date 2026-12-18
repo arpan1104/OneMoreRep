@@ -116,6 +116,7 @@ object DatabaseUsageEstimator {
     const val SUPABASE_FREE_DB_BYTES: Long = 524_288_000L        // 500 MB (500 * 1024 * 1024)
     const val SUPABASE_FREE_STORAGE_BYTES: Long = 1_073_741_824L // 1 GB (1024 * 1024 * 1024)
     const val SUPABASE_FREE_MAU_LIMIT: Int = 50_000
+    const val APP_MAX_USERS_LIMIT: Int = AuthCapacityPolicy.MAX_REGISTERED_USERS
 
     private const val PR_ENTRY_MARGINAL_BYTES = 340.0
     private const val BODY_WEIGHT_MARGINAL_BYTES = 240.0

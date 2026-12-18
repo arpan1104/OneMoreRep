@@ -344,3 +344,11 @@ data class DatabaseUsageReportDto(
     @SerialName("notifications_recent_count") val notificationsRecentCount: Int = 0,
     val tables: List<DatabaseTableUsageDto> = emptyList()
 )
+
+@Serializable
+data class RegistrationCapacityDto(
+    @SerialName("registered_users") val registeredUsers: Int = 0,
+    @SerialName("max_users") val maxUsers: Int = 30,
+    @SerialName("remaining_slots") val remainingSlots: Int = 30,
+    @SerialName("is_full") val isFull: Boolean = false
+)

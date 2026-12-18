@@ -96,6 +96,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jimmyjim.ironsync.domain.AuthCapacityPolicy
 import com.jimmyjim.ironsync.domain.BodyMeasurementSite
 import com.jimmyjim.ironsync.data.local.dao.ExerciseSummary
 import com.jimmyjim.ironsync.data.remote.AppUpdateState
@@ -203,7 +204,13 @@ class MainActivity : ComponentActivity() {
 
     private fun handleSupabaseDeeplink(intent: Intent?) {
         val supabase = (application as IronSyncApp).container.supabase ?: return
-        if (intent?.data?.scheme == "ironsync") {
+        val data = intent?.data ?: return
+        if (data.scheme == "ironsync") {
+            val oauthError = AuthCapacityPolicy.extractOAuthCallbackError(data.toString())
+            if (!oauthError.isNullOrBlank()) {
+                viewModel.onAuthDeeplinkHandled(oauthError)
+                return
+            }
             supabase.handleDeeplinks(intent)
             viewModel.onAuthDeeplinkHandled()
         }
@@ -725,7 +732,11 @@ private fun FirstOpenGoogleSignInDialog(
                 if (!authMessage.isNullOrBlank()) {
                     Text(
                         text = authMessage,
-                        color = GymManeColors.Info,
+                        color = if (AuthCapacityPolicy.isErrorDisplayMessage(authMessage)) {
+                            GymManeColors.Danger
+                        } else {
+                            GymManeColors.Info
+                        },
                         fontSize = 12.5.sp
                     )
                 }

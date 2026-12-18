@@ -1065,8 +1065,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun onAuthDeeplinkHandled() {
+    fun onAuthDeeplinkHandled(oauthError: String? = null) {
         viewModelScope.launch {
+            if (!oauthError.isNullOrBlank()) {
+                _authMessage.value = session.resolveReadableAuthError(oauthError)
+                return@launch
+            }
             session.refreshAuthFromClient()
             if (session.isSignedIn.value) {
                 session.markFirstOpenAuthPromptShown()
