@@ -1,0 +1,6 @@
+# Copy to local.properties (do not commit local.properties)
+# sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+# Optional: Web OAuth Client ID from Google Cloud Console for one-tap Credential Manager Google Sign-In
+GOOGLE_WEB_CLIENT_ID=

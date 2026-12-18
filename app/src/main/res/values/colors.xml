@@ -1,0 +1,16 @@
+<resources>
+    <color name="iron_bg">#0A0908</color>
+    <color name="iron_surface">#1C1C1C</color>
+    <color name="icon_bg_bronze">#D9A184</color>
+    <color name="icon_bg_gold">#E8C15A</color>
+    <color name="icon_bg_platinum">#D8DEE6</color>
+    <color name="icon_bg_red">#E04F3E</color>
+    <color name="icon_bg_orange">#EB8236</color>
+    <color name="icon_bg_yellow">#E6CC4A</color>
+    <color name="icon_bg_green">#72BE58</color>
+    <color name="icon_bg_teal">#3CBFA8</color>
+    <color name="icon_bg_cyan">#42C2E6</color>
+    <color name="icon_bg_blue">#4E8EEB</color>
+    <color name="icon_bg_purple">#986AE8</color>
+    <color name="icon_bg_pink">#E65E9E</color>
+</resources>

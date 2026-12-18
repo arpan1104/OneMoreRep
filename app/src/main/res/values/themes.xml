@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.IronSync" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/iron_bg</item>
+        <item name="android:statusBarColor">@color/iron_bg</item>
+        <item name="android:navigationBarColor">@color/iron_surface</item>
+    </style>
+</resources>
